@@ -16,9 +16,17 @@ Singleton {
     property string wallpaperContentHash: ""
     property bool fetchPending: false
 
-    function selectWallpaper(wallpaperPath: string, isTemporaryWallpaper: bool, contentHash: string) {
+    Component.onCompleted: root.syncWallpaperPaths()
+
+    function syncWallpaperPaths() {
         if (GlobalData.wallpaperWebpPath !== Paths.wallpaperWebp)
             GlobalData.wallpaperWebpPath = Paths.wallpaperWebp;
+        if (GlobalData.wallpaperBlurPath !== Paths.wallpaperBlur)
+            GlobalData.wallpaperBlurPath = Paths.wallpaperBlur;
+    }
+
+    function selectWallpaper(wallpaperPath: string, isTemporaryWallpaper: bool, contentHash: string) {
+        root.syncWallpaperPaths();
         if (!isTemporaryWallpaper && wallpaperPath === GlobalData.wallpaperPath)
             return;
         GlobalData.wallpaperPath = wallpaperPath;

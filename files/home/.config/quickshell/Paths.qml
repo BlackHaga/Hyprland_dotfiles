@@ -33,6 +33,7 @@ Singleton {
 
     readonly property string wallpaperTmp: cache + "/bnsplit/wallpaper-tmp"
     readonly property string wallpaperWebp: cache + "/bnsplit/wallpaper-webp"
+    readonly property string wallpaperBlur: cache + "/bnsplit/wallpaper-blur"
     readonly property string defaultWallpaper: Quickshell.shellDir + "/assets/default-wallpaper"
     readonly property string wallpapersJsonFile: state + "/wallpapers.json"
     readonly property string wallpaperSelectedColorIndexFile: state + "/color-number"
@@ -49,6 +50,9 @@ Singleton {
     readonly property string wallhavenTempDir: "/tmp/bnsplit/wallhaven"
     readonly property string unsplashThumbnailsDir: cache + "/bnsplit/unsplash-thumbnails"
     readonly property string unsplashTempDir: "/tmp/bnsplit/unsplash"
+    readonly property string bingCacheDir: cache + "/bnsplit/bing"
+    readonly property string bingStateFile: bingCacheDir + "/state.json"
+    readonly property string bingTempDir: "/tmp/bnsplit/bing"
 
     readonly property string wallpaperColorsFile: cache + "/bnchroma/colors"
 
@@ -98,6 +102,8 @@ Singleton {
             Quickshell.execDetached(["mkdir", "-p", `${trim(wallhavenTempDir)}`]);
             Quickshell.execDetached(["mkdir", "-p", `${trim(unsplashThumbnailsDir)}`]);
             Quickshell.execDetached(["mkdir", "-p", `${trim(unsplashTempDir)}`]);
+            Quickshell.execDetached(["mkdir", "-p", `${trim(bingCacheDir)}`]);
+            Quickshell.execDetached(["mkdir", "-p", `${trim(bingTempDir)}`]);
         }
     }
 }

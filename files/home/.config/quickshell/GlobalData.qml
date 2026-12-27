@@ -28,6 +28,11 @@ Singleton {
                     data[key] = legacy[key];
             }
         } catch (e) {}
+
+        // Derive the blur cache path for data written before it was stored
+        if (data.wallpaperBlurPath === undefined && typeof data.wallpaperWebpPath === "string" && data.wallpaperWebpPath.endsWith("wallpaper-webp"))
+            data.wallpaperBlurPath = data.wallpaperWebpPath.slice(0, -"wallpaper-webp".length) + "wallpaper-blur";
+
         return data;
     }
     property bool _ready: false
@@ -37,6 +42,7 @@ Singleton {
     property var recordingRegion: _jsonData.recordingRegion || null
     property string wallpaperPath: _jsonData.wallpaperPath || ""
     property string wallpaperWebpPath: _jsonData.wallpaperWebpPath || ""
+    property string wallpaperBlurPath: _jsonData.wallpaperBlurPath || ""
     property string wallpaperContentHash: _jsonData.wallpaperContentHash || ""
     property double lastUpdateCheck: _jsonData.lastUpdateCheck || 0
     property string processesSortCriteria: _jsonData.processesSortCriteria || "cpu"

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Effects
 import Quickshell.Services.UPower
 import Quickshell.Wayland
 import qs.services
@@ -43,7 +42,7 @@ WlSessionLock {
                     Image {
                         id: sharpImage
                         anchors.fill: parent
-                        source: Qt.resolvedUrl(Paths.wallpaperWebp)
+                        source: Qt.resolvedUrl(GlobalData.wallpaperWebpPath)
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: false
@@ -60,26 +59,15 @@ WlSessionLock {
 
                     Image {
                         anchors.fill: parent
-                        source: Qt.resolvedUrl(Paths.wallpaperWebp)
+                        source: Qt.resolvedUrl(GlobalData.wallpaperBlurPath)
                         fillMode: Image.PreserveAspectCrop
                         smooth: true
                         asynchronous: true
                         antialiasing: true
                         mipmap: true
                         cache: false
-                        sourceSize.width: 960
-                        sourceSize.height: 540
                         opacity: sharpImage.opacity
                         visible: GlobalSettings.blurLockscreen && status === Image.Ready
-
-                        layer.enabled: true
-                        layer.effect: MultiEffect {
-                            blurEnabled: true
-                            blur: 1
-                            blurMax: 84
-                            blurMultiplier: 4.25
-                            autoPaddingEnabled: false
-                        }
                     }
                 }
             }

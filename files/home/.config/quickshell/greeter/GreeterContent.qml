@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Effects
 import Quickshell
 import qs.components
 import qs.greeter
@@ -16,8 +15,10 @@ Rectangle {
 
     readonly property string wallpaperPath: GlobalData.wallpaperPath || Paths.defaultWallpaper
     readonly property string wallpaperImagePath: GlobalData.wallpaperWebpPath || wallpaperPath
+    readonly property string wallpaperBlurImagePath: GlobalData.wallpaperBlurPath || wallpaperImagePath
     readonly property string wallpaperVersion: GlobalData.wallpaperContentHash || wallpaperPath
     readonly property string wallpaperImageSource: Qt.resolvedUrl(wallpaperImagePath) + "?v=" + encodeURIComponent(wallpaperVersion)
+    readonly property string wallpaperBlurImageSource: Qt.resolvedUrl(wallpaperBlurImagePath) + "?v=" + encodeURIComponent(wallpaperVersion)
     readonly property string wallpaperAnimatedSource: Qt.resolvedUrl(wallpaperPath) + "?v=" + encodeURIComponent(wallpaperVersion)
     readonly property bool wallpaperIsGif: wallpaperPath.endsWith(".gif")
 
@@ -42,7 +43,7 @@ Rectangle {
                     asynchronous: true
                     cache: false
                     opacity: status === Image.Ready ? 1 : 0
-                    visible: !GreeterSettings.blurGreeter && !root.wallpaperIsGif
+                    visible: !root.wallpaperIsGif && (!GreeterSettings.blurGreeter || blurImage.status !== Image.Ready)
 
                     Behavior on opacity {
                         NumberAnimation {
@@ -53,24 +54,16 @@ Rectangle {
                 }
 
                 Image {
+                    id: blurImage
                     anchors.fill: parent
-                    source: root.wallpaperImageSource
+                    source: root.wallpaperBlurImageSource
                     fillMode: Image.PreserveAspectCrop
+                    smooth: true
                     asynchronous: true
+                    antialiasing: true
+                    mipmap: true
                     cache: false
-                    sourceSize.width: 960
-                    sourceSize.height: 540
-                    opacity: sharpImage.opacity
                     visible: GreeterSettings.blurGreeter && status === Image.Ready
-
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blur: 1
-                        blurMax: 84
-                        blurMultiplier: 4.25
-                        autoPaddingEnabled: false
-                    }
                 }
             }
         }

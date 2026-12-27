@@ -12,6 +12,7 @@
 ~/.local/bin/libretranslate
 /usr/bin/bnchroma
 /usr/bin/bnclip
+/usr/bin/bnblur
 
 # Scripts
 ~/.local/share/bnsplit/scripts/bnpkgi

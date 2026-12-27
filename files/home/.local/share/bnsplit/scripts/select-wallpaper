@@ -31,9 +31,10 @@ done
 CACHE_DIR="$HOME/.cache/bnsplit"
 WALLS_DIR="$HOME/Pictures/Wallpapers"
 WEBP_CACHE="$CACHE_DIR/wallpaper-webps"
+BLUR_CACHE="$CACHE_DIR/wallpaper-blurs"
 STATE_DIR="$HOME/.local/state/bnsplit"
 
-mkdir -p "$WEBP_CACHE" "$STATE_DIR"
+mkdir -p "$WEBP_CACHE" "$BLUR_CACHE" "$STATE_DIR"
 
 # ========================
 # Color pipeline
@@ -98,7 +99,7 @@ WALL=$(realpath "$WALL")
 # External Wallpaper Handling
 # ========================
 case "$WALL" in
-"$WALLS_DIR"/*|"$HOME/.config/quickshell/assets"/*) ;;
+"$WALLS_DIR"/* | "$HOME/.config/quickshell/assets"/*) ;;
 *)
   TMP_WALL="$CACHE_DIR/wallpaper-tmp"
   cp "$WALL" "$TMP_WALL"
@@ -139,6 +140,12 @@ process_wallpaper() {
   fi
 }
 
+blur_wallpaper() {
+  local hash="$1"
+  bnblur "$WEBP_CACHE/$hash.webp" "$CACHE_DIR/wallpaper-blur" \
+    --size 8 --passes 6 --vibrancy 0.2 --brightness 0.65 --contrast 1
+}
+
 # ========================
 # Wallpaper Processing
 # ========================
@@ -150,6 +157,7 @@ process_wallpaper "$WALL" "$WALL_HASH"
 qs ipc call desktop wallpaper "$WALL" "$([[ -n "$TMP_WALL" && -f "$TMP_WALL" ]] && echo "true" || echo "false")" "$WALL_HASH"
 
 refresh_colors &
+blur_wallpaper "$WALL_HASH" &
 
 awww img --transition-type none "$WALL"
 
