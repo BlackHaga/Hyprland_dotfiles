@@ -16,6 +16,12 @@ hl.gesture({
 })
 
 hl.gesture({
+	fingers = 4,
+	direction = "swipe",
+	action = "move",
+})
+
+hl.gesture({
 	fingers = 3,
 	direction = "up",
 	action = function()
@@ -39,11 +45,4 @@ hl.gesture({
 	-- workspace_name = "magic",
 })
 
-hl.gesture({
-	fingers = 4,
-	direction = "swipe",
-	action = "move",
-})
-
--- hl.gesture({ fingers = 2, direction = "pinchin", action = "cursorZoom", zoom_level = 1.2, mode = "mult" })
--- hl.gesture({ fingers = 2, direction = "pinchout", action = "cursorZoom", zoom_level = 0.8, mode = "mult" })
+hl.gesture({ fingers = 2, direction = "pinch", action = "cursor_zoom", zoom_level = 1, mode = "live" })

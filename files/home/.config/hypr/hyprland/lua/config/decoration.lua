@@ -26,7 +26,7 @@ hl.config({
 		blur = {
 			enabled = decoration_json.blur.enabled and not powersaver_json.enabled,
 			size = 8,
-			passes = 2,
+			passes = 3,
 			noise = 0.125,
 			vibrancy = 0.2,
 			brightness = 0.85,
