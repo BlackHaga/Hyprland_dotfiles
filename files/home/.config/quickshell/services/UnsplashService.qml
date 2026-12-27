@@ -221,6 +221,13 @@ Singleton {
         }
         if (!wp || wp.id === root._activeDownloadId)
             return false;
+        const cached = root._cached[wp.id];
+        if (cached) {
+            GlobalIpc.popup?.completeProgress(-1, true, "Wallpaper Applied", "", 5000);
+            Quickshell.execDetached(["sh", "-c", `$BN_SCRIPTS/select-wallpaper --path ${cached}`]);
+            DesktopService.selectWallpaper(cached);
+            return true;
+        }
         root._activeDownloadId = wp.id;
         root._setDest = "";
         root._setPopupUid = GlobalIpc.popup?.showProgress("Applying Wallpaper", wp.title ?? "") ?? -1;
@@ -245,6 +252,7 @@ Singleton {
     // Internals
     property string topicOrderBy: "latest"
     property var _retryQueue: []
+    property var _cached: ({})
     property string _activeDownloadId: ""
     property string _activeSaveId: ""
     property int _setPopupUid: -1
@@ -275,10 +283,12 @@ Singleton {
     function finishDownloadSet() {
         const dest = root._setDest;
         const uid = root._setPopupUid;
+        const id = root._activeDownloadId;
         root._setDest = "";
         root._setPopupUid = -1;
         root._activeDownloadId = "";
         if (dest) {
+            root._cached[id] = dest;
             GlobalIpc.popup?.completeProgress(uid, true, "Wallpaper Applied", "", 5000);
             Quickshell.execDetached(["sh", "-c", `$BN_SCRIPTS/select-wallpaper --path ${dest}`]);
             DesktopService.selectWallpaper(dest);
@@ -426,6 +436,7 @@ Singleton {
         }
 
         for (let i = 0; i < photos.length; i++) {
+            root._cached[photos[i].id] = photos[i].downloaded ? photos[i].local_download : "";
             const item = itemForPhoto(photos[i]);
             if (root.placeholderStartIndex + i < wallpaperModel.count) {
                 wallpaperModel.set(root.placeholderStartIndex + i, item);
