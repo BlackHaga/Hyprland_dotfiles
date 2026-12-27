@@ -395,15 +395,6 @@ BasePage {
                     font.weight: Font.Bold
                 }
 
-                StyledText {
-                    text: root.localMonitors[root.selectedIndex]?.name ?? ""
-                    font.pixelSize: Theme.fontPixelSizes.smaller
-                    color: Theme.colors.textSecondary
-                    horizontalAlignment: Text.AlignLeft
-                    font.weight: Font.Medium
-                    Layout.leftMargin: 4
-                }
-
                 Item {
                     Layout.fillWidth: true
                 }
@@ -506,6 +497,34 @@ BasePage {
             delegate: ColumnLayout {
                 width: settingsPage.width
                 spacing: 12
+
+                ColumnLayout {
+                    spacing: 8
+
+                    StyledText {
+                        text: "Monitor"
+                        font.weight: Font.Medium
+                        color: Theme.colors.textSecondary
+                    }
+
+                    StyledComboBox {
+                        Layout.fillWidth: true
+                        showScrollBar: false
+                        colorBg: ColorUtils.transparentize(Theme.colors.bgSurface, 0.50)
+                        model: root.localMonitors.map(m => m.name)
+                        currentIndex: root.selectedIndex
+                        onActivated: {
+                            if (currentIndex >= 0 && currentIndex < root.localMonitors.length)
+                                root.selectedIndex = currentIndex;
+                        }
+                        popup.onVisibleChanged: {
+                            if (!popup.visible)
+                                root.forceActiveFocus();
+                        }
+                    }
+                }
+
+                SectionDivider {}
 
                 // Status (non-main only, main monitor is set via the preview star)
                 ColumnLayout {
