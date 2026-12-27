@@ -46,6 +46,7 @@ Singleton {
     property bool showMprisPlayerSelector: _jsonData.showMprisPlayerSelector ?? true
     property string mainMonitor: _jsonData.mainMonitor || Quickshell.screens[0].name
     property var wallpaperProviderKeys: _jsonData.wallpaperProviderKeys || (_jsonData.wallhavenApiKey ? { "wallhaven": _jsonData.wallhavenApiKey } : ({}))
+    property bool bingDailyEnabled: _jsonData.bingDailyEnabled ?? false
     property var launcherOverrides: _jsonData.launcherOverrides || []
 
     Component.onCompleted: {

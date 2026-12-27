@@ -64,6 +64,7 @@ Singleton {
             "monitors": monitorsComponent,
             "wallhaven": wallhavenComponent,
             "unsplash": unsplashComponent,
+            "bing": bingComponent,
             "commands": commandsComponent
         };
 
@@ -426,6 +427,11 @@ Singleton {
     Component {
         id: unsplashComponent
         Unsplash {}
+    }
+
+    Component {
+        id: bingComponent
+        Bing {}
     }
 
     Component {

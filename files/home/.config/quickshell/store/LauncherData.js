@@ -15,6 +15,7 @@ const pages = [
     { id: "page.12", name: "Web Search", desc: "Search the web", icon: "public", iconType: "material", page: "websearch" },
     { id: "page.13", name: "Commands", desc: "Execute shell commands", icon: "terminal", iconType: "material", page: "commands" },
     { id: "page.14", name: "Unsplash", desc: "Browse online Unsplash photos", icon: "image", iconType: "material", page: "unsplash" },
+    { id: "page.15", name: "Bing Wallpapers", desc: "Browse Bing daily wallpapers", icon: "image", iconType: "material", page: "bing" },
 ];
 
 const commands = [

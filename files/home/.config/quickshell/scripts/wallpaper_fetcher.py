@@ -43,6 +43,11 @@ def temp_dir_for(provider):
     return d
 
 
+def download_cache_path(provider, item_id, url):
+    ext = os.path.splitext(url.split("?")[0])[1] or ".jpg"
+    return temp_dir_for(provider) / (item_id + ext)
+
+
 def thumb_path_for(provider, item_id, url):
     url_path = url.split("?")[0]
     ext = os.path.splitext(url_path)[1]
@@ -51,10 +56,40 @@ def thumb_path_for(provider, item_id, url):
     return thumbs_dir_for(provider) / (item_id + ext)
 
 
+def is_valid_image_file(path, min_size=64):
+    """Cheap cache sanity check: non-trivial size and a known image signature."""
+    try:
+        path = Path(path)
+        if not path.is_file() or path.stat().st_size < min_size:
+            return False
+        with open(path, "rb") as f:
+            head = f.read(16)
+    except OSError:
+        return False
+    if head.startswith(b"\xff\xd8\xff"):  # JPEG
+        return True
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):  # PNG
+        return True
+    if head.startswith((b"GIF87a", b"GIF89a")):  # GIF
+        return True
+    if head.startswith(b"RIFF") and len(head) >= 12 and head[8:12] == b"WEBP":
+        return True
+    if head.startswith(b"BM"):  # BMP
+        return True
+    if len(head) >= 12 and head[4:8] == b"ftyp":  # AVIF/HEIF
+        return True
+    return False
+
+
 def download_thumb(url, dest_path):
     """Download a thumbnail to dest_path atomically. Returns True on success."""
-    if dest_path.exists() and dest_path.stat().st_size > 0:
+    if is_valid_image_file(dest_path):
         return True
+    if dest_path.exists():
+        try:
+            dest_path.unlink()
+        except OSError:
+            pass
 
     part_path = dest_path.with_suffix(dest_path.suffix + ".part")
     for attempt in range(3):
@@ -63,8 +98,9 @@ def download_thumb(url, dest_path):
             if r.status_code == 200 and r.content:
                 with open(part_path, "wb") as f:
                     f.write(r.content)
-                part_path.replace(dest_path)
-                return True
+                if is_valid_image_file(part_path):
+                    part_path.replace(dest_path)
+                    return True
         except Exception:
             pass
         finally:
@@ -160,17 +196,29 @@ def save_wallpaper(source_path, hidden=False):
 
 
 def download_wallpaper(url, dest_path):
-    if dest_path.exists() and dest_path.stat().st_size > 0:
+    dest_path = Path(dest_path)
+    if is_valid_image_file(dest_path):
         return True
+    if dest_path.exists():
+        try:
+            dest_path.unlink()
+        except OSError:
+            pass
 
+    part_path = dest_path.with_suffix(dest_path.suffix + ".part")
     try:
         r = requests.get(url, timeout=30, stream=True)
         r.raise_for_status()
         total = int(r.headers.get("Content-Length", 0) or 0)
         downloaded = 0
         last_reported = -1.0
-        with open(dest_path, "wb") as f:
+        with open(part_path, "wb") as f:
+            # Emitted only once a real network download starts; cache hits stay silent
+            # so the UI can skip creating a progress popup for them.
+            print("PROGRESS 0.0000", flush=True)
             for chunk in r.iter_content(chunk_size=8192):
+                if not chunk:
+                    continue
                 f.write(chunk)
                 if total > 0:
                     downloaded += len(chunk)
@@ -178,10 +226,16 @@ def download_wallpaper(url, dest_path):
                     if fraction - last_reported >= 0.01 or fraction >= 1.0:
                         last_reported = fraction
                         print(f"PROGRESS {fraction:.4f}", flush=True)
+        if not is_valid_image_file(part_path):
+            raise ValueError("downloaded file is not a valid image")
+        os.replace(part_path, dest_path)
         return True
     except Exception as e:
-        if dest_path.exists():
-            dest_path.unlink()
+        if part_path.exists():
+            try:
+                part_path.unlink()
+            except OSError:
+                pass
         print(f"Error downloading {url}: {e}", file=sys.stderr)
         return False
 
@@ -191,20 +245,26 @@ def generic_download_command(provider, args):
     ext = os.path.splitext(args.url.split("?")[0])[1]
     if not ext:
         ext = ".jpg"
-    tmp_path = temp_dir_for(provider) / (args.id + ext)
+    tmp_path = download_cache_path(provider, args.id, args.url)
 
     if args.save:
         name = get_next_wallpaper_name(ext)
         dest = WALLPAPER_DIR / name
-        if tmp_path.exists() and tmp_path.stat().st_size > 0:
+        if is_valid_image_file(tmp_path):
             import shutil
 
             shutil.copy2(tmp_path, dest)
             print(str(dest))
-        elif download_wallpaper(args.url, dest):
-            print(str(dest))
         else:
-            sys.exit(1)
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+            if download_wallpaper(args.url, dest):
+                print(str(dest))
+            else:
+                sys.exit(1)
     else:
         if download_wallpaper(args.url, tmp_path):
             print(str(tmp_path))
@@ -236,6 +296,9 @@ def wallhaven_resolve_thumbs(data):
         else:
             wp["local_thumb"] = ""
             wp["thumb_url"] = ""
+        cache_path = download_cache_path("wallhaven", wp["id"], wp.get("path", ""))
+        wp["local_download"] = str(cache_path)
+        wp["downloaded"] = is_valid_image_file(cache_path)
     return tasks
 
 
@@ -344,6 +407,10 @@ def unsplash_resolve_thumbs(photos):
         else:
             photo["local_thumb"] = ""
             photo["thumb_url"] = ""
+        full_url = urls.get("raw") or urls.get("full") or urls.get("regular") or urls.get("small") or ""
+        cache_path = download_cache_path("unsplash", photo_id, full_url)
+        photo["local_download"] = str(cache_path)
+        photo["downloaded"] = is_valid_image_file(cache_path)
     return tasks
 
 
@@ -514,6 +581,237 @@ def unsplash_add_subparsers(sub):
 
 
 # ---------------------------------------------------------------------------
+# Bing provider
+# ---------------------------------------------------------------------------
+
+BING_API_URL = "https://www.bing.com/HPImageArchive.aspx"
+BING_MARKET = "en-US"
+BING_CACHE_DIR = CACHE_ROOT / "bing"
+BING_HISTORY_FILE = BING_CACHE_DIR / "history.json"
+BING_THUMBS_DIR = BING_CACHE_DIR / "thumbnails"
+
+
+def bing_thumbs_dir():
+    BING_THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+    return BING_THUMBS_DIR
+
+
+def bing_thumb_path(item_id):
+    return bing_thumbs_dir() / f"{item_id}.jpg"
+
+
+def bing_thumb_url(image_url):
+    if not image_url:
+        return ""
+    sep = "&" if "?" in image_url else "?"
+    return f"{image_url}{sep}w=640&h=400&c=7"
+
+
+def bing_parse_copyright(text):
+    text = (text or "").strip()
+    match = re.match(r"^(.*?)\s*\((©.*)\)\s*$", text)
+    if match:
+        return match.group(1).strip(), match.group(2).strip()
+    return text, ""
+
+
+def bing_normalize_image(img):
+    startdate = str(img.get("startdate", "")).strip()
+    if len(startdate) != 8 or not startdate.isdigit():
+        return None
+    date = f"{startdate[:4]}-{startdate[4:6]}-{startdate[6:8]}"
+    urlbase = img.get("urlbase") or ""
+    image = ""
+    if urlbase:
+        image = "https://www.bing.com" + urlbase + "_UHD.jpg"
+    else:
+        raw = (img.get("url") or "").split("&")[0]
+        match = re.match(r"^(/th\?id=.*?)_(?:UHD|\d+x\d+)\.jpg$", raw)
+        if match:
+            image = "https://www.bing.com" + match.group(1) + "_UHD.jpg"
+    if not image:
+        return None
+
+    headline = (img.get("title") or "").strip()
+    place, credit = bing_parse_copyright(img.get("copyright"))
+    return {
+        "id": date,
+        "date": date,
+        "title": place or headline or date,
+        "headline": headline,
+        "credit": credit,
+        "image": image,
+        "thumb_url": bing_thumb_url(image),
+    }
+
+
+def bing_load_history():
+    try:
+        data = json.loads(BING_HISTORY_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if not isinstance(data, list):
+        return []
+    items = []
+    for entry in data:
+        if not isinstance(entry, dict) or not entry.get("date") or not entry.get("image"):
+            continue
+        items.append({
+            "id": entry.get("id") or entry["date"],
+            "date": entry["date"],
+            "title": entry.get("title") or entry["date"],
+            "headline": entry.get("headline") or "",
+            "credit": entry.get("credit") or "",
+            "image": entry["image"],
+            "thumb_url": entry.get("thumb_url") or bing_thumb_url(entry["image"]),
+        })
+    return items
+
+
+def bing_save_history(items):
+    BING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    part_path = BING_HISTORY_FILE.with_suffix(".json.part")
+    part_path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+    part_path.replace(BING_HISTORY_FILE)
+
+
+def bing_fetch_page(idx):
+    response = requests.get(
+        BING_API_URL,
+        params={"format": "js", "idx": idx, "n": 8, "mkt": BING_MARKET},
+        timeout=(5, 15),
+    )
+    response.raise_for_status()
+    data = response.json()
+    images = data.get("images") or []
+    return images if isinstance(images, list) else []
+
+
+def bing_sync_history():
+    existing = bing_load_history()
+    feed_items = []
+    errors = []
+    for idx in (0, 8):
+        try:
+            images = bing_fetch_page(idx)
+        except Exception as e:
+            errors.append(str(e))
+            continue
+        for img in images:
+            item = bing_normalize_image(img)
+            if item:
+                feed_items.append(item)
+
+    by_date = {item["date"]: item for item in existing}
+    seen_feed = set()
+    for item in feed_items:
+        # Earlier feed pages are fresher; keep their copy on page overlaps.
+        if item["date"] not in seen_feed:
+            seen_feed.add(item["date"])
+            by_date[item["date"]] = item
+    merged = sorted(by_date.values(), key=lambda item: item["date"], reverse=True)
+    if feed_items:
+        bing_save_history(merged)
+    return merged, errors
+
+
+def bing_emit_history(items, errors):
+    public_items = []
+    for item in items:
+        thumb_path = bing_thumb_path(item["id"])
+        public = dict(item)
+        public["local_thumb"] = str(thumb_path) if is_valid_image_file(thumb_path) else ""
+        cache_path = download_cache_path("bing", item["id"], item.get("image", ""))
+        public["local_download"] = str(cache_path)
+        public["downloaded"] = is_valid_image_file(cache_path)
+        public_items.append(public)
+
+    payload = {"items": public_items}
+    if errors:
+        payload["error"] = "; ".join(errors)
+    emit("META " + json.dumps(payload, ensure_ascii=False))
+
+    tasks = []
+    for item in items:
+        thumb_path = bing_thumb_path(item["id"])
+        if is_valid_image_file(thumb_path):
+            continue
+        thumb_url = item.get("thumb_url") or bing_thumb_url(item.get("image", ""))
+        if thumb_url:
+            tasks.append((thumb_url, thumb_path, item["id"]))
+    if tasks:
+        download_thumbs_streaming(tasks)
+
+
+def bing_history_command(args):
+    bing_emit_history(bing_load_history(), [])
+
+
+def bing_fetch_command(args):
+    merged, errors = bing_sync_history()
+    bing_emit_history(merged, errors)
+
+
+def bing_thumbs_command(args):
+    try:
+        items = json.loads(args.items)
+    except Exception:
+        return
+    tasks = []
+    for item in items:
+        item_id = item.get("id", "")
+        thumb_url = item.get("url", "")
+        if item_id and thumb_url:
+            tasks.append((thumb_url, bing_thumb_path(item_id), item_id))
+    download_thumbs_streaming(tasks)
+
+
+def bing_daily_command(args):
+    merged, errors = bing_sync_history()
+    if not merged:
+        emit("DAILY fail -")
+        sys.exit(1)
+
+    latest = merged[0]
+    date = latest["date"]
+    if not args.force and args.applied and date <= args.applied:
+        emit(f"DAILY same {args.applied}")
+        return
+
+    dest = temp_dir_for("bing") / f"{date}.jpg"
+    if download_wallpaper(latest["image"], dest):
+        emit(f"DAILY ok {date} {dest}")
+    else:
+        emit(f"DAILY fail {date}")
+        sys.exit(1)
+
+
+def bing_add_subparsers(sub):
+    history_parser = sub.add_parser("history")
+    history_parser.set_defaults(func=bing_history_command)
+
+    fetch_parser = sub.add_parser("fetch")
+    fetch_parser.set_defaults(func=bing_fetch_command)
+
+    thumbs_parser = sub.add_parser("thumbs")
+    thumbs_parser.add_argument("--items", required=True)
+    thumbs_parser.set_defaults(func=bing_thumbs_command)
+
+    download_parser = sub.add_parser("download")
+    download_parser.add_argument("--url", required=True)
+    download_parser.add_argument("--id", required=True)
+    download_parser.add_argument("--save", action="store_true")
+    download_parser.set_defaults(
+        func=lambda args: generic_download_command("bing", args)
+    )
+
+    daily_parser = sub.add_parser("daily")
+    daily_parser.add_argument("--applied", default="")
+    daily_parser.add_argument("--force", action="store_true")
+    daily_parser.set_defaults(func=bing_daily_command)
+
+
+# ---------------------------------------------------------------------------
 # Top-level CLI: script.py <provider> <command> --args
 # (+ top-level `save --source` shared by all providers)
 # ---------------------------------------------------------------------------
@@ -521,6 +819,7 @@ def unsplash_add_subparsers(sub):
 PROVIDERS = {
     "wallhaven": wallhaven_add_subparsers,
     "unsplash": unsplash_add_subparsers,
+    "bing": bing_add_subparsers,
 }
 
 

@@ -120,6 +120,11 @@ Singleton {
         description: "Open launcher on unsplash"
         onPressed: root.launchMode("unsplash")
     }
+    QsShortcut {
+        name: "launcher-bing"
+        description: "Open launcher on Bing wallpapers"
+        onPressed: root.launchMode("bing")
+    }
 
     // Bar modules
     QsShortcut {

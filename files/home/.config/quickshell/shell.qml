@@ -58,6 +58,7 @@ ShellRoot {
         CommandsService;
         WallpaperService;
         WallhavenService;
+        BingService;
         MonitorService;
         HyprlandService;
         LockService;
