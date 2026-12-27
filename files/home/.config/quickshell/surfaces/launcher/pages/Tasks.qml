@@ -37,9 +37,9 @@ BasePage {
 
     property Component syncTaskAction: Component {
         StyledIconButton {
+            iconName: "sync"
             enabled: !root.isLoading
             opacity: root.isLoading ? 0.35 : 1
-            iconName: "sync"
             inactiveOpacity: 0.35
             implicitWidth: 42
             implicitHeight: 42
